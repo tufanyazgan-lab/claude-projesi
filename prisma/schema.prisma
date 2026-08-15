@@ -1,0 +1,218 @@
+// Claude Muhasebe - veri modeli
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Kiracı (abone olan işletme). "Kiralama" akışı: bir şirket kayıt olduğunda
+// hem Company hem de ilk ADMIN kullanıcısı birlikte oluşturulur.
+model Company {
+  id            String   @id @default(cuid())
+  name          String
+  taxNumber     String?
+  taxOffice     String?
+  address       String?
+  phone         String?
+  email         String?
+  plan          Plan     @default(TRIAL)
+  trialEndsAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users         User[]
+  contacts      Contact[]
+  products      Product[]
+  invoices      Invoice[]
+  cashAccounts  CashAccount[]
+  transactions  Transaction[]
+}
+
+enum Plan {
+  TRIAL
+  STANDART
+  PROFESYONEL
+}
+
+model User {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name       String
+  email      String   @unique
+  password   String
+  role       Role     @default(ADMIN)
+  createdAt  DateTime @default(now())
+}
+
+enum Role {
+  ADMIN
+  PERSONEL
+}
+
+// Cari hesap: müşteri ve/veya tedarikçi
+model Contact {
+  id              String       @id @default(cuid())
+  companyId       String
+  company         Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type            ContactType  @default(MUSTERI)
+  name            String
+  taxNumber       String?
+  taxOffice       String?
+  address         String?
+  phone           String?
+  email           String?
+  openingBalance  Float        @default(0)
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  invoices        Invoice[]
+  transactions    Transaction[]
+
+  @@index([companyId])
+}
+
+enum ContactType {
+  MUSTERI
+  TEDARIKCI
+  HER_IKISI
+}
+
+model Product {
+  id              String       @id @default(cuid())
+  companyId       String
+  company         Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type            ProductType  @default(URUN)
+  code            String?
+  name            String
+  unit            String       @default("Adet")
+  salePrice       Float        @default(0)
+  purchasePrice   Float        @default(0)
+  vatRate         Float        @default(20)
+  stockQuantity   Float        @default(0)
+  criticalStock   Float        @default(0)
+  trackStock      Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  invoiceLines    InvoiceLine[]
+
+  @@index([companyId])
+}
+
+enum ProductType {
+  URUN
+  HIZMET
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  companyId      String
+  company        Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type           InvoiceType
+  number         String
+  contactId      String
+  contact        Contact       @relation(fields: [contactId], references: [id])
+  issueDate      DateTime      @default(now())
+  dueDate        DateTime?
+  status         InvoiceStatus @default(KESILDI)
+  subtotal       Float         @default(0)
+  vatTotal       Float         @default(0)
+  total          Float         @default(0)
+  paidAmount     Float         @default(0)
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  lines          InvoiceLine[]
+  transactions   Transaction[]
+
+  @@index([companyId])
+  @@index([contactId])
+}
+
+enum InvoiceType {
+  SATIS
+  ALIS
+}
+
+enum InvoiceStatus {
+  TASLAK
+  KESILDI
+  KISMI_ODENDI
+  ODENDI
+  IPTAL
+}
+
+model InvoiceLine {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id])
+  description String
+  quantity    Float    @default(1)
+  unitPrice   Float    @default(0)
+  vatRate     Float    @default(20)
+  lineTotal   Float    @default(0)
+
+  @@index([invoiceId])
+}
+
+// Kasa / Banka hesabı
+model CashAccount {
+  id           String        @id @default(cuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type         AccountType   @default(KASA)
+  name         String
+  bankName     String?
+  iban         String?
+  openingBalance Float       @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  transactions Transaction[]
+
+  @@index([companyId])
+}
+
+enum AccountType {
+  KASA
+  BANKA
+}
+
+// Kasa/Banka hareketi: tahsilat, ödeme, diğer gelir/gider
+model Transaction {
+  id            String          @id @default(cuid())
+  companyId     String
+  company       Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cashAccountId String
+  cashAccount   CashAccount     @relation(fields: [cashAccountId], references: [id])
+  kind          TransactionKind
+  amount        Float
+  date          DateTime        @default(now())
+  description   String?
+  category      String?
+  contactId     String?
+  contact       Contact?        @relation(fields: [contactId], references: [id])
+  invoiceId     String?
+  invoice       Invoice?        @relation(fields: [invoiceId], references: [id])
+  createdAt     DateTime        @default(now())
+
+  @@index([companyId])
+  @@index([cashAccountId])
+}
+
+enum TransactionKind {
+  TAHSILAT
+  ODEME
+  GELIR
+  GIDER
+}
