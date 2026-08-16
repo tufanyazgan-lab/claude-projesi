@@ -20,47 +20,78 @@ temel özellikleri sunar:
   gelir-gider özeti, cari bakiye raporu.
 
 Bu proje [Next.js](https://nextjs.org) (App Router), TypeScript, Tailwind CSS
-ve [Prisma](https://www.prisma.io) (SQLite) ile geliştirilmiştir.
+ve [Prisma](https://www.prisma.io) (PostgreSQL) ile geliştirilmiştir.
 
-## Kod bilginiz olmasa bile: yerelde nasıl çalıştırılır?
+## Kod bilginiz olmasa bile: canlı bir demo linki nasıl alınır? (Vercel)
 
-Aşağıdaki adımları bir terminal (komut satırı) üzerinden sırasıyla
-çalıştırmanız yeterlidir.
+En kolay yol, projeyi ücretsiz [Vercel](https://vercel.com) servisine
+bağlamaktır. Tamamen tıklamayla yapılır, terminal/kod bilgisi gerekmez.
 
-1. **Gerekli programı kurun:** Bilgisayarınızda [Node.js](https://nodejs.org)
-   (18 veya üzeri) kurulu olmalı.
-2. **Proje bağımlılıklarını kurun:**
+1. [vercel.com](https://vercel.com) adresine gidin, **"Sign Up"** ile GitHub
+   hesabınızla ücretsiz kayıt olun (kredi kartı istemez).
+2. Giriş yaptıktan sonra **"Add New..." → "Project"** seçin.
+3. GitHub hesabınızı bağlayın ve `claude-projesi` reposunu seçip **Import**
+   deyin.
+4. **Branch** olarak `claude/claude-muhasebe-web-app-vlkx9d` seçin (repo
+   ayarlarında ana branch olarak da işaretleyebilirsiniz).
+5. Deploy ekranında durup henüz **Deploy** butonuna basmayın — önce bir
+   veritabanı bağlamamız gerekiyor:
+   - Aynı ekranda veya proje oluşturduktan sonra **"Storage"** sekmesine
+     gidin, **"Create Database" → Postgres** (Neon) seçin, ücretsiz plan ile
+     oluşturun ve projenize bağlayın. Bu işlem `DATABASE_URL` ortam
+     değişkenini otomatik olarak ekler.
+6. **Environment Variables** (ortam değişkenleri) kısmına şunu ekleyin:
+   - `AUTH_SECRET` → rastgele, uzun bir metin (örn. 32+ karakter; istediğiniz
+     herhangi bir karışık metni yazabilirsiniz)
+7. **Deploy** butonuna basın. Birkaç dakika içinde işletmenize özel,
+   paylaşılabilir bir link (`https://....vercel.app`) oluşacaktır.
+8. Veritabanı tablolarını oluşturmak için, deploy tamamlandıktan sonra Vercel
+   projenizin **Settings → Environment Variables**'dan `DATABASE_URL`
+   değerini kopyalayıp bilgisayarınızda (veya bu depoyu klonladığınız
+   herhangi bir yerde) şu komutu bir kere çalıştırın:
+
+   ```bash
+   DATABASE_URL="<vercel'den kopyaladığınız değer>" npx prisma migrate deploy
+   ```
+
+   İsterseniz demo veriyle denemek için aynı şekilde:
+
+   ```bash
+   DATABASE_URL="<vercel'den kopyaladığınız değer>" npm run db:seed
+   ```
+
+Bu adımlardan sonra linke giren herkes "Ücretsiz Dene" ile kayıt olup
+uygulamayı gerçek anlamda kullanabilir.
+
+## Yerelde (bilgisayarınızda) çalıştırmak isterseniz
+
+1. **Node.js** (18+) ve bir **PostgreSQL** veritabanı gerekir (yerelde kurulu
+   bir PostgreSQL ya da [Neon](https://neon.tech)/[Supabase](https://supabase.com)
+   gibi ücretsiz bulut veritabanlarından biri olabilir).
+2. Bağımlılıkları kurun:
 
    ```bash
    npm install
    ```
 
-3. **Ortam değişkenlerini ayarlayın:** `.env.example` dosyasını `.env` olarak
-   kopyalayın (bu adım genelde otomatik yapılır, `.env` zaten mevcutsa
-   atlayabilirsiniz).
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Veritabanını oluşturun:**
+3. `.env.example` dosyasını `.env` olarak kopyalayıp içindeki
+   `DATABASE_URL` değerini kendi veritabanınıza göre düzenleyin.
+4. Veritabanı şemasını oluşturun:
 
    ```bash
    npx prisma migrate deploy
    ```
 
-5. *(Opsiyonel)* **Demo veri ile deneyin:** Örnek bir işletme, cari, ürün ve
-   fatura verisiyle uygulamayı hemen görmek isterseniz:
+5. *(Opsiyonel)* Demo veri ile deneyin:
 
    ```bash
    npm run db:seed
    ```
 
    Bu komut sonrasında `demo@example.com` / `demo1234` bilgileriyle giriş
-   yapabilirsiniz. (Kendi işletmenizle denemek isterseniz bu adımı atlayıp
-   doğrudan uygulama üzerinden "Ücretsiz Dene" ile kayıt olabilirsiniz.)
+   yapabilirsiniz.
 
-6. **Uygulamayı başlatın:**
+6. Uygulamayı başlatın:
 
    ```bash
    npm run dev
@@ -101,11 +132,8 @@ src/middleware.ts             Oturum koruması (giriş yapılmadan /panel'e eri�
 
 ## Notlar
 
-- Varsayılan veritabanı **SQLite**'tır (`dev.db` dosyası, kurulum
-  gerektirmez). Üretim ortamında daha fazla eşzamanlı kullanıcı için
-  PostgreSQL gibi bir veritabanına geçmek isterseniz, `prisma/schema.prisma`
-  içindeki `datasource` sağlayıcısını ve ilgili sürücü adaptörünü
-  güncellemeniz yeterlidir.
+- Veritabanı **PostgreSQL**'dir; Vercel + Neon (ücretsiz plan) ile üretim
+  ortamı için hazırdır.
 - `.env` dosyasındaki `AUTH_SECRET` değeri oturum çerezlerini imzalamak için
   kullanılır; üretimde mutlaka uzun ve rastgele bir değerle değiştirin
   (`openssl rand -base64 32` ile üretebilirsiniz).
